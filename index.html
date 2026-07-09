@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>扫雷</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #ECF7FF;
+      --panel: #F8FCFF;
+      --panel-soft: #DDF0FD;
+      --line: #B8D8EA;
+      --line-strong: #8CBBD2;
+      --text: #1E3A4B;
+      --muted: #6C8797;
+      --signal: #247BA0;
+      --danger: #D95F5F;
+      --warn: #E7A94A;
+      --cell: #CFEAFF;
+      --cell-hover: #BDE0F8;
+      --cell-open: #F5FBFF;
+      --shadow: rgba(72, 128, 158, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 20% 0%, #F8FCFF 0, #F8FCFF 25%, transparent 46%),
+        linear-gradient(180deg, #ECF7FF 0%, #DDEFF9 100%);
+      color: var(--text);
+      font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      display: grid;
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: 0 16px 40px var(--shadow);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(120px, 0.55fr) minmax(300px, 1.4fr) auto;
+      gap: 18px;
+      align-items: end;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 52px);
+      line-height: 1;
+      letter-spacing: 0;
+      font-weight: 760;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .custom-controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(92px, 1fr)) minmax(150px, 1.15fr) auto;
+      gap: 10px;
+      align-items: end;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(112px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .metric,
+    .status,
+    button,
+    select,
+    input {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #FFFFFF;
+      color: var(--text);
+      padding: 9px 12px;
+    }
+
+    button,
+    select,
+    input {
+      cursor: pointer;
+    }
+
+    button:hover,
+    select:hover,
+    input:hover {
+      border-color: var(--line-strong);
+      background: #F8FCFF;
+    }
+
+    button:active {
+      color: var(--signal);
+    }
+
+    label {
+      display: grid;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    label select,
+    label input {
+      width: 100%;
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .field-title {
+      min-height: 15px;
+      line-height: 15px;
+    }
+
+    .recommendation {
+      min-height: 42px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid #A9D1E5;
+      border-radius: 12px;
+      background: var(--panel-soft);
+      color: var(--text);
+    }
+
+    .recommendation span {
+      color: var(--signal);
+      font-weight: 700;
+    }
+
+    .custom-actions {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      gap: 10px;
+    }
+
+    .primary {
+      background: var(--signal);
+      color: #FFFFFF;
+      border-color: var(--signal);
+    }
+
+    .primary:hover {
+      background: #1F6D8E;
+      border-color: #1F6D8E;
+    }
+
+    .metric {
+      min-width: 112px;
+    }
+
+    .metric span:first-child {
+      color: var(--muted);
+      display: block;
+      font-size: 12px;
+      line-height: 1.2;
+      margin-bottom: 3px;
+    }
+
+    .metric span:last-child {
+      color: var(--signal);
+      font-size: 21px;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .status {
+      width: 100%;
+      color: var(--signal);
+      border-color: #A9D1E5;
+      background: var(--panel-soft);
+      text-align: center;
+    }
+
+    main {
+      min-width: 0;
+      padding: 18px;
+      display: grid;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .board-wrap {
+      width: min(100%, 980px);
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(248, 252, 255, 0.82);
+      padding: 16px;
+      box-shadow: 0 18px 48px var(--shadow);
+    }
+
+    .board {
+      --cols: 9;
+      display: grid;
+      grid-template-columns: repeat(var(--cols), var(--cell-size));
+      grid-auto-rows: var(--cell-size);
+      gap: var(--cell-gap);
+      width: max-content;
+      margin: 0 auto;
+      background: transparent;
+    }
+
+    .cell {
+      min-width: 0;
+      min-height: 0;
+      width: var(--cell-size);
+      height: var(--cell-size);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      border: 1px solid #9FCBE2;
+      border-radius: 6px;
+      background: var(--cell);
+      color: var(--text);
+      padding: 0;
+      font-size: calc(var(--cell-size) * 0.44);
+      font-weight: 740;
+      line-height: 1;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: inset 0 -3px 0 rgba(90, 148, 180, 0.18);
+    }
+
+    .cell:hover {
+      background: var(--cell-hover);
+      outline: 3px solid rgba(36, 123, 160, 0.26);
+      outline-offset: 1px;
+      z-index: 1;
+    }
+
+    .cell.open {
+      background: var(--cell-open);
+      color: var(--muted);
+      cursor: default;
+      box-shadow: none;
+      border-color: #D4E8F2;
+    }
+
+    .cell.flagged {
+      color: var(--warn);
+    }
+
+    .cell.mine {
+      background: var(--danger);
+      color: #FFFFFF;
+      border-color: var(--danger);
+    }
+
+    .n1 { color: #247BA0; }
+    .n2 { color: #2B9E83; }
+    .n3 { color: #D28B28; }
+    .n4 { color: #C95D63; }
+    .n5, .n6, .n7, .n8 { color: #625C8F; }
+
+    .lost .status {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .won .status {
+      color: var(--warn);
+      border-color: var(--warn);
+    }
+
+    @media (max-width: 900px) {
+      .topbar {
+        grid-template-columns: auto 1fr;
+      }
+
+      .stats {
+        grid-column: 1 / -1;
+      }
+
+      .custom-controls {
+        grid-template-columns: repeat(3, minmax(90px, 1fr));
+      }
+
+      .recommendation {
+        grid-column: 1 / 2;
+      }
+
+      .custom-actions {
+        grid-column: 2 / 4;
+        justify-content: end;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .app {
+        padding: 10px;
+      }
+
+      header {
+        padding: 16px;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+      }
+
+      .controls {
+        grid-template-columns: 1fr auto;
+      }
+
+      .stats {
+        grid-column: auto;
+      }
+
+      .custom-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .custom-controls label:nth-child(3) {
+        grid-column: 1 / 2;
+      }
+
+      .recommendation {
+        grid-column: 2 / 3;
+      }
+
+      .custom-actions {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .custom-actions button {
+        width: 100%;
+      }
+
+      main {
+        padding: 10px;
+      }
+
+      .board-wrap {
+        padding: 10px;
+        border-radius: 16px;
+      }
+
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="topbar">
+        <h1>扫雷</h1>
+        <div class="controls">
+          <label>
+            <span class="field-title">难度</span>
+            <select id="difficulty" aria-label="难度">
+              <option value="beginner">初级 9x9 / 10 雷</option>
+              <option value="intermediate">中级 16x16 / 40 雷</option>
+              <option value="expert">高级 30x16 / 99 雷</option>
+              <option value="custom">自定义</option>
+            </select>
+          </label>
+          <button id="newGame" type="button">新游戏</button>
+        </div>
+        <div class="stats" aria-live="polite">
+          <div class="metric"><span>剩余雷数</span><span id="mineCount">010</span></div>
+          <div class="metric"><span>用时</span><span id="timer">000</span></div>
+        </div>
+      </div>
+      <div class="custom-controls" id="customControls">
+        <label><span class="field-title">行数</span><input id="customRows" type="number" min="5" max="40" value="12"></label>
+        <label><span class="field-title">列数</span><input id="customCols" type="number" min="5" max="40" value="16"></label>
+        <label><span class="field-title">地雷</span><input id="customMines" type="number" min="1" max="639" value="30"></label>
+        <div class="recommendation">推荐地雷 <span id="recommendedMines">030</span></div>
+        <div class="custom-actions">
+          <button id="useRecommended" type="button">使用推荐</button>
+          <button class="primary" id="applyCustom" type="button">应用自定义</button>
+        </div>
+      </div>
+      <div class="status" id="status">点击任意格开始</div>
+    </header>
+    <main>
+      <div class="board-wrap">
+        <div class="board" id="board" aria-label="扫雷棋盘"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const levels = {
+      beginner: { rows: 9, cols: 9, mines: 10 },
+      intermediate: { rows: 16, cols: 16, mines: 40 },
+      expert: { rows: 16, cols: 30, mines: 99 },
+    };
+
+    const app = document.getElementById("app");
+    const boardEl = document.getElementById("board");
+    const difficultyEl = document.getElementById("difficulty");
+    const newGameEl = document.getElementById("newGame");
+    const customControlsEl = document.getElementById("customControls");
+    const customRowsEl = document.getElementById("customRows");
+    const customColsEl = document.getElementById("customCols");
+    const customMinesEl = document.getElementById("customMines");
+    const recommendedMinesEl = document.getElementById("recommendedMines");
+    const useRecommendedEl = document.getElementById("useRecommended");
+    const applyCustomEl = document.getElementById("applyCustom");
+    const mineCountEl = document.getElementById("mineCount");
+    const timerEl = document.getElementById("timer");
+    const statusEl = document.getElementById("status");
+
+    let state;
+    let tick = null;
+
+    function pad(value) {
+      return String(value).padStart(3, "0");
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function recommendedMines(rows, cols) {
+      const cells = rows * cols;
+      let mines;
+
+      if (cells <= 81) {
+        mines = Math.round(cells * (10 / 81));
+      } else if (cells <= 256) {
+        mines = Math.round(10 + (cells - 81) * (30 / 175));
+      } else {
+        mines = Math.round(40 + (cells - 256) * (59 / 224));
+      }
+
+      return clamp(mines, 1, Math.max(1, cells - 9));
+    }
+
+    function customDimensions() {
+      return {
+        rows: clamp(Number(customRowsEl.value) || 12, 5, 40),
+        cols: clamp(Number(customColsEl.value) || 16, 5, 40),
+      };
+    }
+
+    function updateRecommendation() {
+      const { rows, cols } = customDimensions();
+      const mines = recommendedMines(rows, cols);
+      recommendedMinesEl.textContent = pad(mines);
+      return mines;
+    }
+
+    function readCustomLevel() {
+      const { rows, cols } = customDimensions();
+      const maxMines = Math.max(1, rows * cols - 9);
+      const mines = clamp(Number(customMinesEl.value) || 1, 1, maxMines);
+
+      customRowsEl.value = rows;
+      customColsEl.value = cols;
+      customMinesEl.max = maxMines;
+      customMinesEl.value = mines;
+      updateRecommendation();
+
+      return { rows, cols, mines };
+    }
+
+    function selectedLevel() {
+      if (difficultyEl.value === "custom") return readCustomLevel();
+      return levels[difficultyEl.value];
+    }
+
+    function syncCustomControls() {
+      const custom = difficultyEl.value === "custom";
+      customControlsEl.hidden = !custom;
+      if (custom) readCustomLevel();
+    }
+
+    function createState(levelName) {
+      const level = selectedLevel();
+      return {
+        ...level,
+        levelName,
+        cells: Array.from({ length: level.rows * level.cols }, (_, index) => ({
+          index,
+          mine: false,
+          open: false,
+          flagged: false,
+          adjacent: 0,
+        })),
+        started: false,
+        over: false,
+        won: false,
+        flags: 0,
+        seconds: 0,
+      };
+    }
+
+    function neighbors(index) {
+      const row = Math.floor(index / state.cols);
+      const col = index % state.cols;
+      const result = [];
+      for (let dr = -1; dr <= 1; dr += 1) {
+        for (let dc = -1; dc <= 1; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = row + dr;
+          const nc = col + dc;
+          if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+            result.push(nr * state.cols + nc);
+          }
+        }
+      }
+      return result;
+    }
+
+    function placeMines(firstIndex) {
+      const blocked = new Set([firstIndex, ...neighbors(firstIndex)]);
+      const candidates = state.cells
+        .map((cell) => cell.index)
+        .filter((index) => !blocked.has(index));
+
+      for (let i = candidates.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+
+      candidates.slice(0, state.mines).forEach((index) => {
+        state.cells[index].mine = true;
+      });
+
+      state.cells.forEach((cell) => {
+        cell.adjacent = neighbors(cell.index).filter((index) => state.cells[index].mine).length;
+      });
+    }
+
+    function startTimer() {
+      if (tick) return;
+      tick = setInterval(() => {
+        if (state.over) {
+          stopTimer();
+          return;
+        }
+        state.seconds = Math.min(999, state.seconds + 1);
+        timerEl.textContent = pad(state.seconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(tick);
+      tick = null;
+    }
+
+    function openCell(index) {
+      const cell = state.cells[index];
+      if (state.over || cell.open || cell.flagged) return;
+
+      if (!state.started) {
+        state.started = true;
+        placeMines(index);
+        startTimer();
+        statusEl.textContent = "游戏进行中";
+      }
+
+      if (cell.mine) {
+        cell.open = true;
+        lose();
+        return;
+      }
+
+      const queue = [index];
+      while (queue.length) {
+        const current = state.cells[queue.shift()];
+        if (current.open || current.flagged) continue;
+        current.open = true;
+        if (current.adjacent === 0) {
+          neighbors(current.index).forEach((nextIndex) => {
+            const next = state.cells[nextIndex];
+            if (!next.open && !next.mine && !next.flagged) queue.push(nextIndex);
+          });
+        }
+      }
+
+      checkWin();
+      render();
+    }
+
+    function toggleFlag(index) {
+      const cell = state.cells[index];
+      if (state.over || cell.open) return;
+      cell.flagged = !cell.flagged;
+      state.flags += cell.flagged ? 1 : -1;
+      updateStats();
+      render();
+    }
+
+    function lose() {
+      state.over = true;
+      state.won = false;
+      stopTimer();
+      state.cells.forEach((cell) => {
+        if (cell.mine) cell.open = true;
+      });
+      statusEl.textContent = "踩到地雷";
+      render();
+    }
+
+    function checkWin() {
+      const openedSafe = state.cells.filter((cell) => cell.open && !cell.mine).length;
+      if (openedSafe === state.rows * state.cols - state.mines) {
+        state.over = true;
+        state.won = true;
+        stopTimer();
+        state.cells.forEach((cell) => {
+          if (cell.mine && !cell.flagged) {
+            cell.flagged = true;
+            state.flags += 1;
+          }
+        });
+        statusEl.textContent = "全部清除";
+      }
+    }
+
+    function updateStats() {
+      mineCountEl.textContent = pad(Math.max(0, state.mines - state.flags));
+      timerEl.textContent = pad(state.seconds);
+      app.classList.toggle("lost", state.over && !state.won);
+      app.classList.toggle("won", state.over && state.won);
+    }
+
+    function cellLabel(cell) {
+      if (!cell.open && cell.flagged) return "标记";
+      if (!cell.open) return "未翻开";
+      if (cell.mine) return "地雷";
+      if (cell.adjacent > 0) return `${cell.adjacent}`;
+      return "";
+    }
+
+    function render() {
+      updateStats();
+      boardEl.style.setProperty("--cols", state.cols);
+      const viewport = Math.min(window.innerWidth - 52, 980);
+      const gap = state.cols > 24 ? 4 : 6;
+      const maxByWidth = Math.floor((viewport - gap * (state.cols - 1) - 34) / state.cols);
+      const size = Math.max(26, Math.min(48, maxByWidth));
+      boardEl.style.setProperty("--cell-gap", `${gap}px`);
+      boardEl.style.setProperty("--cell-size", `${size}px`);
+      boardEl.innerHTML = "";
+
+      state.cells.forEach((cell) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cell";
+        button.dataset.index = cell.index;
+        button.setAttribute("aria-label", cellLabel(cell));
+
+        if (cell.open) {
+          button.classList.add("open");
+          if (cell.mine) {
+            button.classList.add("mine");
+            button.textContent = "*";
+          } else if (cell.adjacent > 0) {
+            button.classList.add(`n${cell.adjacent}`);
+            button.textContent = cell.adjacent;
+          }
+        } else if (cell.flagged) {
+          button.classList.add("flagged");
+          button.textContent = "F";
+        }
+
+        boardEl.appendChild(button);
+      });
+    }
+
+    function resetGame() {
+      stopTimer();
+      syncCustomControls();
+      state = createState(difficultyEl.value);
+      statusEl.textContent = "点击任意格开始";
+      render();
+    }
+
+    boardEl.addEventListener("click", (event) => {
+      const target = event.target.closest(".cell");
+      if (!target) return;
+      openCell(Number(target.dataset.index));
+    });
+
+    boardEl.addEventListener("contextmenu", (event) => {
+      const target = event.target.closest(".cell");
+      if (!target) return;
+      event.preventDefault();
+      toggleFlag(Number(target.dataset.index));
+    });
+
+    newGameEl.addEventListener("click", resetGame);
+    difficultyEl.addEventListener("change", resetGame);
+    applyCustomEl.addEventListener("click", () => {
+      difficultyEl.value = "custom";
+      resetGame();
+    });
+    useRecommendedEl.addEventListener("click", () => {
+      customMinesEl.value = updateRecommendation();
+      difficultyEl.value = "custom";
+      resetGame();
+    });
+    [customRowsEl, customColsEl].forEach((input) => {
+      input.addEventListener("input", updateRecommendation);
+    });
+    [customRowsEl, customColsEl, customMinesEl].forEach((input) => {
+      input.addEventListener("change", () => {
+        difficultyEl.value = "custom";
+        resetGame();
+      });
+    });
+    window.addEventListener("resize", render);
+
+    resetGame();
+  </script>
+</body>
+</html>
